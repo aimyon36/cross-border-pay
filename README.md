@@ -16,6 +16,12 @@ java -jar target/cross-border-pay.jar       # 打开 http://127.0.0.1:8080
 java -jar target/cross-border-pay.jar demo  # 命令行演示五个场景
 ```
 
+### 没有电脑，用手机运行
+
+[![在 GitHub Codespaces 中打开](https://github.com/codespaces/badge.svg)](https://codespaces.new/aimyon36/cross-border-pay)
+
+登录 GitHub 后创建，环境会自动编译并启动。完成后打开「端口」（Ports）面板里 8080 对应的网址。用完请到 [github.com/codespaces](https://github.com/codespaces) 停止或删除，以免消耗免费额度。
+
 数据只存在内存里，重启后清空。端口可作为参数传入，如 `java -jar … 9000`。
 
 ## 流程

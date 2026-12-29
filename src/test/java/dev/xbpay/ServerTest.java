@@ -77,9 +77,26 @@ class ServerTest {
     @Test
     void crossSiteRequestsAreRefused() throws Exception {
         assertEquals(415, call("/api/advance", "{\"seconds\":5}", "text/plain").statusCode());
-        try (Socket s = new Socket("127.0.0.1", server.port())) {
-            s.getOutputStream().write("GET /api/state HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-            assertTrue(new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8).startsWith("HTTP/1.1 403"));
+        assertEquals(403, statusForHost(server, "evil.example"));
+        assertEquals(403, statusForHost(server, "demo-" + server.port() + ".app.github.dev"));
+        assertEquals(200, statusForHost(server, "localhost:" + server.port()));
+    }
+
+    @Test
+    void acceptsOnlyItsOwnCodespacesDomain() throws Exception {
+        var env = java.util.Map.of("CODESPACE_NAME", "demo", "GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev");
+        try (Server s = new Server(new App(SimClock.fixed(Fixtures.WEEKDAY)), 0, env)) {
+            s.start();
+            assertEquals(200, statusForHost(s, "demo-" + s.port() + ".app.github.dev"));
+            assertEquals(200, statusForHost(s, "localhost:" + s.port()));
+            assertEquals(403, statusForHost(s, "other-" + s.port() + ".app.github.dev"));
+        }
+    }
+
+    private static int statusForHost(Server target, String host) throws IOException {
+        try (Socket s = new Socket("127.0.0.1", target.port())) {
+            s.getOutputStream().write(("GET /api/state HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            return Integer.parseInt(new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split(" ")[1]);
         }
     }
 }

@@ -22,13 +22,27 @@ public final class Server implements AutoCloseable {
     private final HttpServer http;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Thread ticker;
+    private final Set<String> allowedHosts;
 
     public Server(App app, int port) throws IOException {
+        this(app, port, System.getenv());
+    }
+
+    Server(App app, int port, Map<String, String> env) throws IOException {
         this.app = app;
         http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        allowedHosts = allowedHosts(port(), env);
         http.setExecutor(executor);
         http.createContext("/", this::handle);
         ticker = Thread.ofVirtual().unstarted(this::tickForever);
+    }
+
+    /** 在 GitHub Codespaces 中运行时，额外接受它为本端口分配的转发域名。 */
+    private static Set<String> allowedHosts(int port, Map<String, String> env) {
+        String name = env.get("CODESPACE_NAME");
+        String domain = env.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN");
+        if (name == null || domain == null) return Set.of("127.0.0.1", "localhost");
+        return Set.of("127.0.0.1", "localhost", name + "-" + port + "." + domain);
     }
 
     public void start() {
@@ -65,8 +79,8 @@ public final class Server implements AutoCloseable {
         try (x) {
             x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             x.getResponseHeaders().set("Cache-Control", "no-store");
-            String host = x.getRequestHeaders().getFirst("Host");
-            if (!Set.of("127.0.0.1:" + port(), "localhost:" + port()).contains(String.valueOf(host))) {
+            String host = String.valueOf(x.getRequestHeaders().getFirst("Host")).replaceFirst(":\\d+$", "");
+            if (!allowedHosts.contains(host)) {
                 json(x, 403, Map.of("error", "拒绝访问"));
                 return;
             }

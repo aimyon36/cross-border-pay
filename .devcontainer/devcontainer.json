@@ -1,0 +1,10 @@
+{
+  "name": "跨境支付编排",
+  "image": "mcr.microsoft.com/devcontainers/universal:6",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "跨境支付编排", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "mvn -q -Dmaven.test.skip=true package",
+  "postAttachCommand": "java -jar target/cross-border-pay.jar"
+}
