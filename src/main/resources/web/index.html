@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨境支付编排</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--ink:#17212b;--mute:#5d6b79;--line:#dce2e8;--accent:#0b6b5d;--on:#fff;--soft:#e4f2ef;--bad:#b3261e;--warn:#8a5a00;--ok:#17713a}
+@media(prefers-color-scheme:dark){:root{--bg:#10161b;--card:#192128;--ink:#e6ecf1;--mute:#9aa8b5;--line:#2c3741;--accent:#5cc7b4;--on:#07211c;--soft:#1c3531;--bad:#ff9a91;--warn:#f0c264;--ok:#7fd49b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+header,main{max-width:1240px;margin:auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:20px;padding-bottom:16px}
+h1{font-size:22px;margin:0;flex:1 0 auto}h2{font-size:16px;margin:0 0 12px}
+.mute{color:var(--mute);font-size:13px}.num{font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px;padding-bottom:40px;align-items:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.wide{grid-column:1/-1}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+label{display:block;font-size:13px;color:var(--mute)}label.full,.full{grid-column:1/-1}
+input,select{width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.route{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)) auto;gap:4px 14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.route.best{border-color:var(--accent);background:var(--soft)}
+.route b{display:block}.route.off{grid-template-columns:minmax(0,1fr) minmax(0,2fr);color:var(--mute);border-style:dashed;padding:8px 12px}
+.tag{font-size:12px;color:var(--accent);margin-right:8px}
+.ops{flex-wrap:nowrap;justify-content:flex-end}.ops{gap:5px}.ops button{padding:4px 8px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:13px;color:var(--mute);font-weight:500}
+td.note{white-space:normal;min-width:170px;font-size:13px}#payments{font-size:14px}#payments th,#payments td{padding:8px 7px}#payments td:nth-child(2){white-space:normal;min-width:130px}td.r,th.r{text-align:right}
+.s{font-weight:600}.s.SETTLED{color:var(--ok)}.s.FAILED,.s.REJECTED{color:var(--bad)}.s.REVIEW,.s.WAITING,.s.RETURNED{color:var(--warn)}
+ol{list-style:none;margin:0;padding:0}ol li{display:grid;grid-template-columns:118px 112px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+pre{margin:8px 0 0;padding:12px;background:var(--bg);border-radius:6px;overflow:auto;max-height:320px;font-size:12px}
+#error{color:var(--bad);min-height:1.5em}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:1fr 1fr}.route button{grid-column:1/-1}.route.off{grid-template-columns:1fr}ol li{grid-template-columns:1fr;gap:0}}
+</style>
+</head>
+<body>
+<header>
+  <div style="flex:1 1 300px"><h1>跨境支付编排</h1><div class="mute">通道、汇率、名单均为模拟，不涉及真实资金</div></div>
+  <div class="row"><span class="num" id="clock"></span>
+    <button data-forward="60">快进 1 分钟</button><button data-forward="1800">30 分钟</button><button data-forward="86400">1 天</button></div>
+</header>
+<main>
+  <section>
+    <h2>付款信息</h2>
+    <form id="form">
+      <label class="full">填入示例<select id="preset"></select></label>
+      <label class="full">付款客户<select name="customer"></select></label>
+      <label class="full">收款人名称<input name="creditorName" required maxlength="140"></label>
+      <label>收款账号<input name="creditorAccount" required maxlength="34"></label>
+      <label>收款行 BIC<input name="creditorBic" required maxlength="11"></label>
+      <label>国家/地区代码<input name="country" required maxlength="2"></label>
+      <label>城市<input name="town" required maxlength="35"></label>
+      <label class="full">街道（选填）<input name="street" maxlength="70"></label>
+      <label>到账币种<select name="currency"><option>SGD<option>HKD<option>CNY<option>USD<option>THB<option>AED</select></label>
+      <label>金额类型<select name="mode"><option value="equivalentCny">等值人民币<option value="amount">到账金额</select></label>
+      <label>金额<input name="value" required inputmode="decimal"></label>
+      <label>选路偏好<select name="preference"><option value="BALANCED">均衡<option value="CHEAPEST">费用最低<option value="FASTEST">到账最快</select></label>
+      <label class="full">附言（选填）<input name="remittance" maxlength="140"></label>
+      <button class="primary full">查询报价</button>
+    </form>
+    <div id="error" role="alert"></div>
+  </section>
+  <section><h2>通道报价</h2><div id="quote"><p class="mute">填写付款信息后查询，这里会列出每条通道的扣款、成本、到账时间，以及不可用的原因。</p></div></section>
+  <section class="wide"><h2>付款记录</h2><div class="scroll" id="payments"></div></section>
+  <section class="wide" id="detail" hidden></section>
+  <section>
+    <h2>故障演练</h2>
+    <p class="mute">作用于所选通道收到的下一笔新交易。</p>
+    <div class="row"><select id="fch" aria-label="通道"></select><select id="fkind" aria-label="故障"></select><button id="inject">设置故障</button></div>
+    <p class="mute" id="pending"></p>
+  </section>
+  <section><div class="row"><h2 style="flex:1;margin:0">近 24 小时对账</h2><button id="recon">开始对账</button></div><div class="scroll" id="reconOut"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),form=$('#form');let state,quote,selected,openXml=new Set;
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null));return e};
+const money=n=>Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const time=t=>new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const span=s=>s<60?s+' 秒':s<3600?Math.round(s/60)+' 分钟':s<86400?(s/3600).toFixed(1)+' 小时':(s/86400).toFixed(1)+' 天';
+const ST={REVIEW:'待人工复核',PROCESSING:'处理中',WAITING:'待客户决定',SETTLED:'已到账',RETURNED:'已退汇',FAILED:'失败已退款',REJECTED:'已拒绝'};
+const AT={SENDING:'发送中',ACCEPTED:'已受理',SETTLED:'已结算',REJECTED:'被拒绝',UNKNOWN:'结果未知',VOIDED:'已作废',RETURNED:'已退汇'};
+const P=[['新加坡供应商，等值 10 万元',{customer:'C001',creditorName:'GLOBAL PARTS PTE LTD',creditorAccount:'0123456789',creditorBic:'DEMOSGSG',country:'SG',town:'Singapore',street:'1 Demo Road',currency:'SGD',mode:'equivalentCny',value:'100000',remittance:'INV 2026-001'}],
+['香港供应商，人民币 10 万元',{customer:'C001',creditorName:'HK SUPPLIER LTD',creditorAccount:'0987654321',creditorBic:'DEMOHKHH',country:'HK',town:'Hong Kong',street:'2 Demo Road',currency:'CNY',mode:'amount',value:'100000',remittance:'INV 2026-002'}],
+['个人汇款到香港，5000 港元',{customer:'P001',creditorName:'CHAN SIU MING',creditorAccount:'1122334455',creditorBic:'DEMOHKHH',country:'HK',town:'Hong Kong',street:'',currency:'HKD',mode:'amount',value:'5000',remittance:'FAMILY SUPPORT'}],
+['疑似命中名单的收款人',{customer:'C001',creditorName:'Black Harbour Trading Co',creditorAccount:'5566778899',creditorBic:'DEMOSGSG',country:'SG',town:'Singapore',street:'',currency:'SGD',mode:'amount',value:'1000',remittance:''}]];
+async function api(path,body){const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function act(f,b){$('#error').textContent='';if(b)b.disabled=true;try{await f();await refresh()}catch(e){$('#error').textContent=e.message;$('#error').scrollIntoView({block:'nearest'})}finally{if(b)b.disabled=false}}
+const btn=(text,f,cls='')=>{const b=el('button',{textContent:text,className:cls,type:'button'});b.onclick=()=>act(f,b);return b};
+const name=id=>state.channels.find(c=>c.id===id)?.name??'—';
+function fill(p){for(const[k,v]of Object.entries(p))form.elements[k].value=v}
+function table(heads,rows){return el('table',{},el('thead',{},el('tr',{},...heads.map(h=>el('th',{textContent:h.replace('>',''),className:h[0]==='>'?'r':''})))),el('tbody',{},...rows))}
+const td=(v,cls='')=>el('td',{className:cls},v??'');
+function drawQuote(){const box=$('#quote');if(!quote)return;const left=quote.expiresAt-state.now,usable=quote.routes.filter(r=>r.eligible);
+ box.replaceChildren(el('p',{},'收款方到账 ',el('b',{className:'num',textContent:quote.currency+' '+money(quote.target)}),el('span',{className:'mute',textContent:left>0?`　报价 ${left} 秒内有效`:'　报价已过期，请重新查询'})),
+ ...(usable.length?[]:[el('p',{textContent:'没有可用通道'})]),
+ ...quote.routes.map((r,i)=>r.eligible?el('div',{className:'route'+(i?'':' best')},
+  el('div',{},el('b',{textContent:r.name}),...[...(i?[]:['推荐']),...r.tags].map(t=>el('span',{className:'tag',textContent:t})),el('span',{className:'mute',textContent:'评分 '+r.score})),
+  el('div',{className:'num'},el('span',{className:'mute',textContent:'扣款'}),el('b',{textContent:'¥'+money(r.debit)})),
+  el('div',{className:'num'},el('span',{className:'mute',textContent:'总成本（含汇差）'}),el('b',{textContent:'¥'+money(r.cost)})),
+  el('div',{},el('span',{className:'mute',textContent:'预计到账'}),el('b',{textContent:'约 '+span(r.arrivesAt-state.now)})),
+  Object.assign(btn('付款',async()=>{selected=(await api('pay',{quoteId:quote.id,channel:r.channel})).id;quote=null;box.replaceChildren(el('p',{className:'mute',textContent:'已提交，进度见下方付款记录。'}))},i?'':'primary'),{disabled:left<=0}))
+ :el('div',{className:'route off'},el('span',{textContent:r.name}),el('span',{textContent:r.reasons.join('；')}))))}
+function drawPayments(){const box=$('#payments');if(!state.payments.length){box.replaceChildren(el('p',{className:'mute',textContent:'还没有付款。'}));return}
+ box.replaceChildren(table(['时间','收款人','>到账金额','>扣款（元）','通道','状态','说明',''],state.payments.map(p=>{const r=JSON.parse(p.request),ops=el('div',{className:'row ops'});
+  if(p.status==='REVIEW')ops.append(btn('通过',()=>api('review',{id:p.id,approve:true})),btn('拒绝',()=>api('review',{id:p.id,approve:false})));
+  if(p.status==='WAITING')ops.append(btn('同意',()=>api('decide',{id:p.id,accept:true})),btn('取消付款',()=>api('decide',{id:p.id,accept:false})));
+  ops.append(btn('详情',async()=>{selected=p.id;openXml.clear();setTimeout(()=>$('#detail').scrollIntoView({behavior:'smooth',block:'nearest'}),50)}));
+  return el('tr',{},td(time(p.created_at),'num'),td(r.creditorName),td(r.currency+' '+money(p.target),'r num'),td(['REJECTED','FAILED'].includes(p.status)?'0.00':money(p.debit),'r num'),td(name(p.channel)),td(el('span',{className:'s '+p.status,textContent:ST[p.status]})),td(p.note,'note'),td(ops))})))}
+async function drawDetail(){const box=$('#detail');if(!selected)return;const d=await api('payments/'+selected);box.hidden=false;
+ box.replaceChildren(el('h2',{textContent:'处理过程 '+selected}),el('ol',{},...d.events.map(e=>el('li',{},el('span',{className:'mute num',textContent:time(e.at)}),el('b',{textContent:e.type}),el('span',{textContent:e.detail})))),
+ ...d.attempts.map(a=>{const x=el('details',{open:openXml.has(a.tx_id),style:'margin-top:10px'},el('summary',{textContent:`第 ${a.seq} 次发送：${name(a.channel)}，${AT[a.status]}。查看 ISO 20022 报文`}),el('pre',{textContent:pretty(a.message)}));x.ontoggle=()=>x.open?openXml.add(a.tx_id):openXml.delete(a.tx_id);return x}))}
+function pretty(x){let d=0;return x.replace(/></g,'>\n<').split('\n').map(l=>{if(/^<\//.test(l))d--;const s='  '.repeat(Math.max(0,d))+l;if(/^<[^/?!][^>]*>$/.test(l)&&!/\/>$/.test(l))d++;return s}).join('\n')}
+function once(sel,opts){const s=$(sel);if(!s.options.length)s.append(...opts.map(([v,t])=>el('option',{value:v,textContent:t})));else opts.forEach(([,t],i)=>s.options[i].textContent=t)}
+let queue=Promise.resolve();const refresh=()=>queue=queue.catch(()=>{}).then(load);
+async function load(){state=await api('state');$('#clock').textContent='模拟时间 '+time(state.now);
+ once('[name=customer]',state.customers.map(c=>[c.id,`${c.name}　余额 ¥${money(c.balance)}`]));once('#fch',state.channels.filter(c=>!c.blocked).map(c=>[c.id,c.name]));once('#fkind',Object.entries(state.faults));
+ $('#pending').textContent=Object.entries(state.pendingFaults).map(([c,f])=>`${name(c)}：下一笔将「${f}」`).join('；');
+ if(dirty())drawPayments();if(!$('#quote').contains(document.activeElement)||!quote)drawQuote();await drawDetail()}
+let last='';const dirty=()=>{const s=JSON.stringify(state.payments),c=s!==last;last=s;return c};
+form.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form)),{mode,value,...rest}=d;act(async()=>{quote=null;$('#quote').replaceChildren();if(!/^\d+(\.\d+)?$/.test(value.trim()))throw Error('金额格式不正确');quote=await api('quote',{...rest,[mode]:value.trim(),purpose:'GDDS'})},e.submitter)};
+$('#preset').append(...P.map(([t],i)=>el('option',{value:i,textContent:t})));$('#preset').onchange=e=>fill(P[e.target.value][1]);
+document.querySelectorAll('[data-forward]').forEach(b=>b.onclick=()=>act(()=>api('advance',{seconds:+b.dataset.forward}),b));
+$('#inject').onclick=e=>act(()=>api('fault',{channel:$('#fch').value,fault:$('#fkind').value}),e.target);
+$('#recon').onclick=e=>act(async()=>{const r=await api('reconcile',{});$('#reconOut').replaceChildren(el('p',{textContent:`一致 ${r.matched} 笔，差异 ${r.differences.length} 笔`}),...(r.differences.length?[table(['差异','通道','我方','通道方'],r.differences.map(d=>el('tr',{},td(d.kind),td(d.channel),td(d.ours),td(d.theirs))))]:[]))},e.target);
+refresh().then(()=>fill(P[0][1]));setInterval(()=>refresh().catch(()=>{$('#error').textContent='与服务的连接已断开'}),2000);
+</script>
+</body>
+</html>
