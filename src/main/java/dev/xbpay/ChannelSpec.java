@@ -25,7 +25,7 @@ public record ChannelSpec(String id, String name, Set<String> currencies, Set<St
                         d("50000000"), d("230"), d("0.0010"), d("0.0030"), 86400, 9, 17, null),
                 new ChannelSpec("FPS_LINK", "跨境支付通", Set.of("CNY", "HKD"), Set.of("HK"), false, true,
                         d("10000"), d("0"), d("0"), d("0.0020"), 10, 0, 24, null),
-                new ChannelSpec("LOCAL_PARTNER", "本地清分伙伴", Set.of("HKD", "SGD", "USD", "THB"), Set.of("HK", "SG", "US", "TH"), true, true,
+                new ChannelSpec("LOCAL_PARTNER", "本地付款合作机构", Set.of("HKD", "SGD", "USD", "THB"), Set.of("HK", "SG", "US", "TH"), true, true,
                         d("500000"), d("15"), d("0.0035"), d("0.0025"), 1800, 0, 24, null),
                 new ChannelSpec("CBDC_BRIDGE", "多边数字货币桥", Set.of("CNY", "HKD", "THB", "AED"), Set.of("HK", "TH", "AE"), true, false,
                         d("20000000"), d("20"), d("0.0010"), d("0.0010"), 60, 0, 24, null),
